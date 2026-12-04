@@ -21,11 +21,7 @@ description:
 
 interaction:
     if hasBit(byte 235, value 0):
-        print({
-            'english': '"It is good to see thee again, $P."',
-            'russian': '"Рад снова видеть тебя, $P".'
-        })
-        jump label_292
+        jump label_160
     fi
 
     print({
@@ -67,12 +63,50 @@ interaction:
     })
 
     ask()
+    if equals(string(value 25), string(value 35)):
+        setBit(byte 235, value 1)
+    fi
     print({
         'english': '\n"Well met, $G Avatar!"',
         'russian': '\n"Приятно познакомиться, $G Аватар!"'
     })
     setBit(byte 235, value 0)
     jump label_292
+
+label_160:
+    if hasBit(byte 235, value 1):
+        print({
+            'english': '"It is good to see thee again, $P."',
+            'russian': '"Рад снова видеть тебя, $P".'
+        })
+        jump label_292
+    fi
+
+    print({
+        'english': '"It is good to see thee again, $G Avatar."',
+        'russian': '"Рад снова видеть тебя, $G Аватар".'
+    })
+    wait()
+
+    print({
+        'english': '\n\n"What is thy true name?"\n',
+        'russian': '\n\n"Как твоё настоящее имя?"\n'
+    })
+
+    ask()
+    if equals(string(value 25), string(value 35)):
+        setBit(byte 235, value 1)
+        print({
+            'english': '\n"I shall remember it, $P."',
+            'russian': '\n"Я запомню его, $P".'
+        })
+        jump label_292
+    fi
+
+    print({
+        'english': '\n"As thou wishest, $G."',
+        'russian': '\n"Как пожелаешь, $G".'
+    })
 
 label_292:
     print({
@@ -142,15 +176,7 @@ label_292:
         fi
 
         if hasBit(byte 235, byte 7):
-            print({
-                'english': '"Acquire a Silver Serpent @shield and thou wilt be admitted to the ',
-                'russian': '"Приобрети @щит Серебряного змея, и ты будешь принят в '
-            })
-            print({
-                'english': 'order, $G $P."',
-                'russian': 'орден, $G $P".'
-            })
-            jump label_292
+            jump label_shield
         fi
 
         print({
@@ -402,10 +428,18 @@ label_2376:
     })
     wait()
 
-    print({
-        'english': '\n"Thy deeds speak well of thee, $P."',
-        'russian': '\n"Твои деяния хорошо говорят о тебе, $P".'
-    })
+    if hasBit(byte 235, value 1):
+        print({
+            'english': '\n"Thy deeds speak well of thee, $P."',
+            'russian': '\n"Твои деяния хорошо говорят о тебе, $P".'
+        })
+
+    else:
+        print({
+            'english': '\n"Thy deeds speak well of thee."',
+            'russian': '\n"Твои деяния хорошо говорят о тебе".'
+        })
+    fi
     wait()
 
     print({
@@ -423,4 +457,24 @@ label_2376:
         'russian': '\n\n"Однако тебе всё равно следует создать свой собственный щит".'
     })
     setBit(byte 235, byte 7)
+    jump label_292
+
+label_shield:
+    print({
+        'english': '"Acquire a Silver Serpent @shield and thou wilt be admitted to the ',
+        'russian': '"Приобрети @щит Серебряного змея, и ты будешь принят в '
+    })
+
+    if hasBit(byte 235, value 1):
+        print({
+            'english': 'order, $G $P."',
+            'russian': 'орден, $G $P".'
+        })
+        jump label_292
+    fi
+
+    print({
+        'english': 'order, $G."',
+        'russian': 'орден, $G".'
+    })
     jump label_292

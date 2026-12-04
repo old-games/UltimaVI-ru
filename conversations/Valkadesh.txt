@@ -402,7 +402,8 @@ label_805:
 
     case 'bye':
     case {'russian': 'пока'}:
-        if hasBit(byte 235, value 0):
+        if or(hasBit(byte 235, value 0), equals(partyHasObject(byte 76, byte 0), byte 1)):
+            setBit(byte 235, value 0)
             print({
                 'english': '"May your precision and persistence lead to success!"\n',
                 'russian': '"Пусть ваш точность и упорство приведут вы к цели!"\n'
