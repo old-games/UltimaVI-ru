@@ -141,6 +141,13 @@ label_199:
         })
         jump label_199
 
+    [russian]
+    // «шар» раньше в списке и перехватывал бы «шарл»: игра сравнивает
+    // столько первых букв ввода, сколько их в ключевом слове.
+    case 'шарл':
+        jump label_ru_charlotte
+    [english, russian]
+
     case 'silk':
     case {'russian': 'шелк'}:
     case {'russian': 'шёлк'}:
@@ -167,7 +174,8 @@ label_199:
         jump label_199
 
     case 'char':
-    case {'russian':'шарл'}:
+    case {'russian': 'шарл'}:
+label_ru_charlotte:
         print({
             'english': '"Humble Charlotte, yes. She can help you."',
             'russian': '"Скромная Шарлотта, да. Она может помочь".'
