@@ -65,7 +65,7 @@ interaction:
 
     print({
         'english': 'ship want now?"',
-        'russian': 'высочество?"'
+        'russian': ' высочество?"'
     })
     jump label_502
 
@@ -127,6 +127,7 @@ label_502:
                 'english': '"Named Julia I am, $G, and pleased to meet ye."',
                 'russian': '"Меня зовут Джулия, $G, и я рада с вами познакомиться".'
             })
+            setBit(byte 235, value 0)
         fi
 
         jump label_502
@@ -266,7 +267,7 @@ label_502:
         if hasBit(byte 235, value 1):
             print({
                 'english': '"Aye, and be dumped off in the middle of nowhere again?"',
-                'russian': '"Ага, снова быть вышвырнутой неизвестно где?"'
+                'russian': '"Ага, и снова быть вышвырнутой неизвестно где?"'
             })
             wait()
 
@@ -275,6 +276,11 @@ label_502:
                 'russian': '\n\n"Ну уж нет! Найдите другого простака, который будет выполнять ваши поручения!"'
             })
             jump label_502
+        fi
+
+        if partyHas(byte 235):
+            integer(value 0) = byte 3
+            jump label_join_result
         fi
 
         integer(value 0) = partyJoin(byte 235)
@@ -288,6 +294,7 @@ label_502:
             bye()
         fi
 
+    label_join_result:
         if equals(integer(value 0), byte 2):
             print({
                 'english': '"Ach, I can tell that you say that to everyone ye meet."',
@@ -419,6 +426,7 @@ label_502:
                 'english': '"May fortune follow ye on thy way!"\n',
                 'russian': '"Да сопутствует вам удача на вашем пути!"\n'
             })
+            setBit(byte 235, value 0)
             bye()
         fi
 
@@ -451,7 +459,7 @@ label_502:
         if hasBit(byte 235, value 1):
             print({
                 'english': '"Are ye daft? Why would I know anything about $Z?"',
-                'russian': '"Вы что, спятили? Зачем мне что-то знать о $Z?"'
+                'russian': '"Вы что, спятили? Зачем мне что-то знать про $Z?"'
             })
 
         else:
@@ -467,7 +475,7 @@ label_502:
 label_2598:
     print({
         'english': 'Do ye have a fine yew board for me this $T?" ',
-        'russian': '"Не найдётся ли у вас для меня хорошей доски из тиса этим $V?" '
+        'russian': 'Не найдётся ли у вас для меня хорошей доски из тиса этим $V?" '
     })
 
     choice({
@@ -532,7 +540,7 @@ label_2867:
 
     print({
         'english': '\n\n"Have \'em cut it into a board, and bring it back here."',
-        'russian': '\n\n"Пусть они разрежут его на доски и принесут сюда".'
+        'russian': '\n\n"Пусть там его разрежут на доски, после чего принесите их сюда".'
     })
     wait()
 

@@ -8,6 +8,46 @@ import tests
 
 
 class TestConversation(tests.TestCase):
+    # Сценарии, намеренно изменённые относительно оригинала (v1 с оригиналом не сравнивается).
+    # Фермеры Нэш и Крилл: помнят (бит 1 байта 235), назвал ли Аватар настоящее имя, и без этого не обращаются по $P.
+    # Мандрейк: если согласиться заплатить за истории и дать 0 монет, в оригинале он переходит к песне, а не к историям.
+    # Коранада: то же, что у фермеров (бит 1 байта 235); при повторной встрече снова спрашивает имя.
+    # Продавцы хлеба и пайков (Роб и др.): если сначала не хватило места, а потом денег, говорили «больше не унести»
+    # вместо «больше не по карману»; у Роба к тому же первая проверка была на 4 золотых, а батон стоит 3.
+    # Тобата: «cure» проверял ранения (isWounded) вместо отравления (isPoisoned).
+    # Хендл и Мортуд: бит 0 байта 235 («знакомы») не ставился (у Хендла — только вне работы и сразу при приветствии);
+    # теперь он ставится, когда NPC называет имя.
+    # Джерис: вне паба показывал на мышиную норку «вон там»; теперь говорит, где она.
+    # Заклинатель Змей: после описания не было wait() и перевода строки.
+    # Джулия: присоединялась повторно, уже будучи в отряде (нет проверки partyHas, как у других); бит 0 («знакомы»)
+    # ставился только при вступлении в отряд.
+    # Валкадеш: при прощании отправлял сдаваться, даже если Аватар уже носит амулет подчинения.
+    # Марисса: одинокому Аватару без ткани отвечала «ни у кого из вас», ветки для одного Аватара не было.
+    # Смит: последняя реплика Дюпре перед bye() шла без wait() — портрет Дюпре не успевал показаться.
+    MODIFIED = (
+        'Farmer Nash',
+        'Farmer Krill',
+        'Mandrake',
+        'Koranada',
+        'Rob',
+        'Amanda',
+        'Andrea',
+        'Anya',
+        'Arvin',
+        'Dr. Cat',
+        'Dunbar',
+        'Lawrence',
+        'Tobatha',
+        'Hendle',
+        'Mortude',
+        'Jerris',
+        'Snake Charmer',
+        'Julia',
+        'Valkadesh',
+        'Marissa',
+        'Smith',
+    )
+
     @staticmethod
     def fixScript(script):
         return script.replace("'Dr. Cat'", "'Dr_ Cat'").replace("'english': 'Ed'", "'english': 'ed'").replace('Snake Charmer', 'Snake_Charmer')
@@ -43,6 +83,8 @@ class TestConversation(tests.TestCase):
                 with self.subTest(language='english', version=2):
                     tools.conversation.encode(script, 'english', 2, ignore_flow_errors=name in ('Stivius', 'Ybarra'))
 
+                if name in self.MODIFIED:
+                    continue
                 with self.subTest(language='english', version=1):
                     name, index, english = tools.conversation.encode(self.fixScript(script), 'english', 1)
                     self.assertEqual(english, expected[name][index], 'Conversation does not match')
@@ -52,7 +94,7 @@ class TestConversation(tests.TestCase):
         # ветку после ask(): «кот» перехватывает «котёнок», если ветка «кот» раньше. Русские слова так перехватываться
         # не должны (в оригинале такое есть — run/runo, mu/music, n/name — и остаётся как было). Исправление —
         # ранняя ветка [russian] с длинным словом и переходом в её тело, см. «Dr. Cat.txt».
-        case = re.compile(r"^(\s*)case (?:\{'russian': )?'((?:[^'\\]|\\.)*)'\}?:\s*$")
+        case = re.compile(r"^(\s*)case (?:\{'russian':\s*)?'((?:[^'\\]|\\.)*)'\}?:\s*$")
         cyrillic = re.compile('[а-яё]', re.IGNORECASE)
         conversations_path = os.path.join(self.script_path, 'conversations')
         for script_name in sorted(os.listdir(conversations_path)):
