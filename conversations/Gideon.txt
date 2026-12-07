@@ -228,6 +228,13 @@ label_467:
         })
         jump label_467
 
+    [russian]
+    // «что» (what) раньше в списке и перехватывало бы «что-то»: игра сравнивает
+    // столько первых букв ввода, сколько их в ключевом слове.
+    case 'что-то':
+        jump label_ru_643
+    [english, russian]
+
     case 'shou':
     case {'russian': 'крик'}:
     case 'mart':
@@ -641,7 +648,8 @@ label_467:
     case 'hand':
     case {'russian': 'прот'}:
     case 'some':
-    case {'russian': 'что'}:
+    case {'russian': 'что-то'}:
+label_ru_643:
         print({
             'english': '"I couldn\'t see what it was."\n ',
             'russian': '"Я не мог разглядеть, что это было".\n '
