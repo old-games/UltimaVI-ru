@@ -59,6 +59,11 @@ TEXT_FRAMES = {
     'VELLUM1.SHP': list(range(1, 19)),  # кнопки создания персонажа и буквы A–K
 }
 
+# Кадры, которые при перерисовке другой ширины центрируются на месте оригинала: начало кадра (left) сдвигается на
+# половину прибавки ширины. Драйвер рисует строку кадра с x рисования + x строки, а x строк хранятся за вычетом left,
+# так что код EXE менять не нужно. Логотип «Ultima VI» U.EXE рисует в x = 19 (0x2f73) под ширину 283: русский шире.
+CENTERED = {('TITLES.SHP', 0)}
+
 
 def read_archive(data):
     """Сжатый архив → список кадров (bytes или None)."""
@@ -213,11 +218,13 @@ def check_image(image, rgb, name):
     assert transparent <= {TRANSPARENT}, f'{name}: transparent indices {sorted(transparent)}, expected {TRANSPARENT}.'
 
 
-def from_image(image, original):
-    """PNG → кадр. Сдвиг (left, top) — как у оригинального кадра."""
+def from_image(image, original, centered=False):
+    """PNG → кадр. Сдвиг (left, top) — как у оригинального кадра; centered — left по центру оригинала (CENTERED)."""
     assert image.mode == 'P', f'Expected an indexed PNG, got {image.mode}.'
-    (_, left, top, _), _ = decode_frame(original)
+    (right, left, top, _), _ = decode_frame(original)
     width, height = image.size
+    if centered:
+        left += (width - (left + right + 1) + 1) // 2
     pixels = {}
     data = image.load()
     for y in range(height):
@@ -268,7 +275,7 @@ def changed_frames(png_files, original_path):
         assert number < len(frames) and frames[number] is not None, f'{path}: no frame {number} in {archive}.'
         image = Image.open(io.BytesIO(data))
         check_image(image, palette(original_path, archive), path)
-        frame = from_image(image, frames[number])
+        frame = from_image(image, frames[number], (archive, number) in CENTERED)
         if decode_frame(frame) != decode_frame(frames[number]):
             result.setdefault(archive, {})[number] = frame
     return result

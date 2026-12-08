@@ -63,6 +63,10 @@ class TestShapes(tests.TestCase):
                     if os.path.isfile(path):
                         image = Image.open(path)
                         tools.shapes.check_image(image, rgb, path)
-                        self.assertEqual(tools.shapes.decode_frame(frame), tools.shapes.decode_frame(tools.shapes.from_image(image, source)))
+                        centered = (archive, number) in tools.shapes.CENTERED
+                        self.assertEqual(
+                            tools.shapes.decode_frame(frame),
+                            tools.shapes.decode_frame(tools.shapes.from_image(image, source, centered)),
+                        )
                     else:
                         self.assertEqual(frame, source)
