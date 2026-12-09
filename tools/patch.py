@@ -321,6 +321,11 @@ for binary, functions in patches.add_functions.items():
                     if t['offset'] in array_items and len(t['russian'].encode('cp866')) <= limit:
                         array_items[t['offset']] = t['russian'].encode('cp866')
                         replaced += 1
+                        # На элемент массива могут ссылаться и как на отдельную строку (U.EXE: "Avatar") — если
+                        # перевод помещается, пишем его и на старое место.
+                        if len(t['russian'].encode('cp866')) <= len(t['english'].encode('cp866')):
+                            message = t['russian'].encode('cp866').ljust(len(t['english'].encode('cp866')), b'\x00')
+                            replaces.append((t['offset'], len(message), message))
 
                     elif len(t['russian'].encode('cp866')) <= limit and (binary, t['offset']) not in patches.tail_strings:
                         # FIXME упаковать фразы лучше
