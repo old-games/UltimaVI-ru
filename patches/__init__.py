@@ -553,6 +553,28 @@ def patch_GAME(d):
         '52'            # push dx
     ))
 
+    # Вес предмета (0x10eb1): вес единицы 0xFF — «неподъёмный», вес 10000 (1000 стоунов). В оригинале с 0xFF
+    # сравнивалось произведение «вес единицы × количество», поэтому стопка ровно на 255 (51 факел по 0,5 стоуна)
+    # весила 1000 стоунов. Теперь сравнивается вес единицы; остальное как было: × количество, / 10, если 0x10e8a.
+    assert d[0x10f1a:0x10f4f] == bytes.fromhex(
+        '7416c41e17b4268a00b400f7e7bb0a0099f7fb8946fceb0ec41e17b4268a00b400f7e78946fc817efcff007505c746fc10278b46fc'
+    )
+    replace(d, 0x10f1a, bytes.fromhex(
+        '91'            # xchg cx, ax          ; результат 0x10e8a: делить ли на 10
+        'c41e17b4'      # les bx, [0xb417]     ; веса предметов
+        '268a00'        # mov al, es:[bx+si]
+        'b400'          # mov ah, 0
+        '3cff'          # cmp al, 0xff
+        '740c'          # je heavy
+        'f7e7'          # mul di               ; × количество
+        'e323'          # jcxz 0x10f4f
+        'bb0a00'        # mov bx, 10
+        '99'            # cwd
+        'f7fb'          # idiv bx
+        'eb1b'          # jmp 0x10f4f
+        'b81027'        # heavy: mov ax, 10000
+    ).ljust(0x10f4f - 0x10f1a, b'\x90'))  # nop до 0x10f4f: pop di; pop si; ...; retf 2
+
     # 0x464:0x33d3, putch, проверка на 0x80 бит.
     assert d[0xb203:0xb206] == b'\x0d\x80\x00'
     replace(d, 0xb204, b'\x00\x01')

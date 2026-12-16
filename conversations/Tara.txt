@@ -546,12 +546,7 @@ label_2453:
 
     case 'y':
     case {'russian': 'д'}:
-        if less(objectsCount(integer(value 0), byte 88), word 400):
-            jump label_2587
-
-        else:
-            jump label_2926
-        fi
+        jump label_2587
 
     case 'n':
     case {'russian': 'н'}:
@@ -591,17 +586,22 @@ label_2616:
         integer(value 3) = plus(integer(value 3), byte 1)
         jump label_2616
 
-    else:
-        print({
-            'english': 'Your party takes up a collection for their fallen comrade.',
-            'russian': 'Ваш отряд собирает деньги на воскрешение павшего соратника.'
-        })
-        integer(value 1) = word 400
-        integer(value 2) = byte 0
-        integer(value 4) = integer(value 3)
-        integer(value 3) = byte 0
-        jump label_2840
     fi
+
+    if equals(integer(value 3), byte 0):
+        destroyItem(character(integer(value 3), byte 0), byte 88, byte 0, integer(value 1))
+        jump label_2926
+    fi
+
+    print({
+        'english': 'Your party takes up a collection for their fallen comrade.',
+        'russian': 'Ваш отряд собирает деньги на воскрешение павшего соратника.'
+    })
+    integer(value 1) = word 400
+    integer(value 2) = byte 0
+    integer(value 4) = integer(value 3)
+    integer(value 3) = byte 0
+    jump label_2840
 
 label_2840:
     if equals(integer(value 3), integer(value 4)):
