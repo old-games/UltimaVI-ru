@@ -278,17 +278,22 @@ label_1331:
         integer(value 3) = plus(integer(value 3), byte 1)
         jump label_1331
 
-    else:
-        print({
-            'english': 'Your party takes up a collection to pay for the rooms.',
-            'russian': 'Ваш отряд скидывается на оплату комнат.'
-        })
-        integer(value 1) = multiply(plus(integer(value 23), byte 1), byte 5)
-        integer(value 2) = byte 0
-        integer(value 4) = integer(value 3)
-        integer(value 3) = byte 0
-        jump label_1561
     fi
+
+    if equals(integer(value 3), byte 0):
+        destroyItem(character(integer(value 3), byte 0), byte 88, byte 0, integer(value 1))
+        jump label_1647
+    fi
+
+    print({
+        'english': 'Your party takes up a collection to pay for the rooms.',
+        'russian': 'Ваш отряд скидывается на оплату комнат.'
+    })
+    integer(value 1) = multiply(plus(integer(value 23), byte 1), byte 5)
+    integer(value 2) = byte 0
+    integer(value 4) = integer(value 3)
+    integer(value 3) = byte 0
+    jump label_1561
 
 label_1561:
     if equals(integer(value 3), integer(value 4)):

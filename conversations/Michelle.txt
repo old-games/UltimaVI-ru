@@ -559,17 +559,22 @@ label_2669:
         integer(value 3) = plus(integer(value 3), byte 1)
         jump label_2669
 
-    else:
-        print({
-            'english': 'Your party takes up a collection to pay for the basket.',
-            'russian': 'Ваш отряд собирает деньги, чтобы оплатить корзину.'
-        })
-        integer(value 1) = word 400
-        integer(value 2) = byte 0
-        integer(value 4) = integer(value 3)
-        integer(value 3) = byte 0
-        jump label_2947
     fi
+
+    if equals(integer(value 3), byte 0):
+        destroyItem(character(integer(value 3), byte 0), byte 88, byte 0, integer(value 1))
+        jump label_weave
+    fi
+
+    print({
+        'english': 'Your party takes up a collection to pay for the basket.',
+        'russian': 'Ваш отряд собирает деньги, чтобы оплатить корзину.'
+    })
+    integer(value 1) = word 300
+    integer(value 2) = byte 0
+    integer(value 4) = integer(value 3)
+    integer(value 3) = byte 0
+    jump label_2947
 
 label_2947:
     if equals(integer(value 3), integer(value 4)):
@@ -586,6 +591,7 @@ label_2947:
 label_3030:
     wait()
 
+label_weave:
     print({
         'english': '\n\nShe begins weaving the huge basket, chatting with you as she works.',
         'russian': '\n\nОна начинает плести огромную корзину, болтая с вами во время работы.'
