@@ -345,30 +345,40 @@ label_1705:
         destroyItem(character(integer(value 6), byte 0), byte 88, byte 0, integer(value 7))
         integer(value 6) = plus(integer(value 6), byte 1)
         jump label_1693
+    fi
 
-    else:
-        destroyItem(character(integer(value 6), byte 0), byte 88, byte 0, integer(value 1))
-        print({
-            'english': 'Your party takes up a collection for the deed.',
-            'russian': 'Ваша группа собирает деньги на документ.'
-        })
-        wait()
+    destroyItem(character(integer(value 6), byte 0), byte 88, byte 0, integer(value 1))
 
-        print({
-            'english': '\n\n',
-            'russian': '\n\n'
-        })
+    if equals(integer(value 6), byte 0):
         jump label_1471
     fi
+
+    print({
+        'english': 'Your party takes up a collection for the deed.',
+        'russian': 'Ваша группа собирает деньги на документ.'
+    })
+    wait()
+
+    print({
+        'english': '\n\n',
+        'russian': '\n\n'
+    })
+    jump label_1471
 
 label_1960:
     integer(value 8) = byte 0
 
 label_1967:
+    if equals(data(integers_2017, integer(value 8)), byte 0):
+        jump label_1990
+    fi
+
     createItem(character(integer(value 8), byte 0), byte 88, byte 0, data(integers_2017, integer(value 8)))
+
+label_1990:
     integer(value 8) = plus(integer(value 8), byte 1)
 
-    if less(integer(value 8), integer(value 23)):
+    if lessOrEquals(integer(value 8), integer(value 23)):
         jump label_1967
     fi
 
