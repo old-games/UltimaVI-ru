@@ -5,7 +5,9 @@ import os
 import tempfile
 
 import tests
+import tools.bdf
 import tools.file
+import tools.shapes
 import tools.sp
 import tools.xlsx
 
@@ -58,7 +60,8 @@ class TestSp(tests.TestCase):
     def read(self, name):
         return tools.file.read(os.path.join(self.root, 'conversations', f'{name}.txt')).decode('utf-8')
 
-    def export(self, rows, name='export'):
+    def export(self, rows, name='export', fonts=None):
+        """fonts — {путь в папке fonts/: (название шрифта, байты или None — не выгрузился)}."""
         path = os.path.join(self.root, name)
         os.makedirs(path)
         manifest = {
@@ -74,6 +77,22 @@ class TestSp(tests.TestCase):
                 }
             ],
         }
+        if fonts is not None:
+            os.makedirs(os.path.join(path, 'fonts'))
+            listed = []
+            for file_name, (title, data) in fonts.items():
+                font = {'fontId': len(listed) + 1, 'title': title, 'num': 2, 'format': 'bdf', 'path': None}
+                if data is None:
+                    font['refusal'] = {'code': 'unsupported', 'message': 'не выгружается'}
+                else:
+                    font['path'] = f'fonts/{file_name}'
+                    tools.file.write(os.path.join(path, 'fonts', file_name), data)
+                listed.append(font)
+            manifest['fonts'] = {'format': 'bdf', 'path': 'fonts/', 'fonts': listed}
+            relative = [dict(font, path=font['path'] and font['path'][len('fonts/') :]) for font in listed]
+            tools.file.write(
+                os.path.join(path, 'fonts', 'fonts.json'), json.dumps({'format': 'bdf', 'fonts': relative}).encode()
+            )
         tools.file.write(os.path.join(path, 'manifest.json'), json.dumps(manifest).encode('utf-8'))
         tools.file.write(os.path.join(path, 'Scripts.xlsx'), tools.xlsx.write('Scripts.xlsx', rows))
         return path
@@ -88,9 +107,24 @@ class TestSp(tests.TestCase):
             ['Bob', 'Боб'],
         ]
 
-    def run_import(self, rows, name='export'):
+    def run_import(self, rows, name='export', fonts=None, dry_run=False):
         with contextlib.redirect_stdout(io.StringIO()):
-            return tools.sp.import_export(self.export(rows, name), root=self.root)
+            return tools.sp.import_export(self.export(rows, name, fonts), dry_run=dry_run, root=self.root)
+
+    def font_files(self):
+        """Шрифты игры в tools/ временного корня и их BDF, как выгружает СП."""
+        os.mkdir(os.path.join(self.root, 'tools'))
+        texts = {}
+        bdfs = {}
+        for name in ('U6.CH', 'U6.SET'):
+            path = os.path.join(self.script_path, 'tools', f'{name}.txt')
+            texts[name] = tools.file.read(path).decode('utf-8')
+            tools.file.write(os.path.join(self.root, 'tools', f'{name}.txt'), texts[name].encode('utf-8'))
+            bdfs[name] = tools.bdf.to_bdf(tools.bdf.read_glyphs(path), f'Ultima6-{name}')
+        return texts, bdfs
+
+    def read_font(self, name):
+        return tools.file.read(os.path.join(self.root, 'tools', f'{name}.txt')).decode('utf-8')
 
     def testUnchanged(self):
         result = self.run_import(self.rows())
@@ -157,6 +191,61 @@ class TestSp(tests.TestCase):
         self.assertEqual((result.changes, result.errors), ({'Alice': 1}, []))
         self.assertEqual(len(result.warnings), 1)
         self.assertIn("'Это снова я.'", self.read('Alice'))
+
+    def testNoFonts(self):
+        result = self.run_import(self.rows())
+        self.assertIsNone(result.fonts)
+        self.assertIn(
+            'Шрифты: в выгрузке нет',
+            result.report(tools.sp.Export(tools.shapes.read_export(os.path.join(self.root, 'export')))),
+        )
+
+    def testFonts(self):
+        texts, bdfs = self.font_files()
+        # «Я» в U6.CH: верхняя строка знака закрашена целиком.
+        lines = bdfs['U6.CH'].split('\n')
+        start = lines.index(f'STARTCHAR U+{ord("Я"):04X}')
+        bitmap = lines.index('BITMAP', start) + 1
+        lines[bitmap] = 'FF'
+        fonts = {
+            'U6.CH-v2.bdf': ('Ultima6-U6.CH', '\n'.join(lines).encode()),
+            'U6.SET-v2.bdf': ('Ultima6-U6.SET', bdfs['U6.SET'].encode()),
+            'Other-v1.bdf': ('Другой', bdfs['U6.SET'].encode()),
+        }
+        result = self.run_import(self.rows(), 'dry', fonts, dry_run=True)
+        self.assertEqual(len(result.fonts), 1)
+        self.assertEqual(self.read_font('U6.CH'), texts['U6.CH'])
+        result = self.run_import(self.rows(), 'export', fonts)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(len(result.warnings), 1)  # «Другой» — не шрифт игры
+        self.assertEqual(len(result.fonts), 1)
+        self.assertIn('U6.CH.txt', result.fonts[0])
+        self.assertEqual(self.read_font('U6.SET'), texts['U6.SET'])
+        glyphs = tools.bdf.read_glyphs(os.path.join(self.root, 'tools', 'U6.CH.txt'))
+        self.assertEqual(glyphs['Я'.encode('cp866')[0]][1][0], [1] * 8)
+        changed = {
+            code
+            for code, glyph in tools.bdf.read_glyphs(os.path.join(self.script_path, 'tools', 'U6.CH.txt')).items()
+            if glyphs[code] != glyph
+        }
+        self.assertEqual(changed, {'Я'.encode('cp866')[0]})
+
+    def testFontErrors(self):
+        texts, bdfs = self.font_files()
+        wide = bdfs['U6.CH'].replace('DWIDTH 8 0', 'DWIDTH 9 0', 1)
+        cases = {
+            'not BDF': {'U6.CH-v2.png': ('Ultima6-U6.CH', b'\x89PNG')},
+            'refused': {'U6.CH-v2.bdf': ('Ultima6-U6.CH', None)},
+            'width': {'U6.CH-v2.bdf': ('Ultima6-U6.CH', wide.encode())},
+            'twice': {'a.bdf': ('U6.SET', bdfs['U6.SET'].encode()), 'b.bdf': ('u6.set new', bdfs['U6.SET'].encode())},
+        }
+        for name, fonts in cases.items():
+            with self.subTest(name):
+                result = self.run_import(self.rows(), name.replace(' ', '_'), fonts)
+                self.assertEqual(len(result.errors), 1, result.errors)
+                self.assertEqual(result.fonts, [])
+                self.assertEqual(self.read_font('U6.CH'), texts['U6.CH'])
+                self.assertEqual(self.read_font('U6.SET'), texts['U6.SET'])
 
     def testRealConversations(self):
         conversations = tools.sp.load_conversations(os.path.join(self.script_path, 'conversations'))

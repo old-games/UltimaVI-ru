@@ -6,11 +6,14 @@
 и книг в СП не переводятся — они правятся в git.
 
 python3 -m tools.sp import <выгрузка СП: project.zip или каталог> [--dry-run] [--report отчёт.md]
-    Вписывает переводы реплик в conversations/*.txt (меняется только текст в 'russian': '…') и перерисовки в
-    graphics/ (tools.shapes). Реплики сопоставляются по ключам (колонка C), а в выгрузке без ключей — по
-    заголовкам и порядку. Английский текст сверяется с файлом: не совпал — файл (без ключей) или реплика (с
-    ключами) не меняется. Не меняется и реплика, которую нельзя записать или собрать (символ не из CP866, байт-
-    команда игры, `\\` в конце). Код выхода: 0 — всё применено, 2 — есть неприменённые фразы, 1 — сбой.
+    Вписывает переводы реплик в conversations/*.txt (меняется только текст в 'russian': '…'), перерисовки в
+    graphics/ (tools.shapes) и шрифты проекта из папки fonts/ в tools/U6.CH.txt, tools/U6.SET.txt (tools.bdf).
+    Реплики сопоставляются по ключам (колонка C), а в выгрузке без ключей — по заголовкам и порядку. Английский
+    текст сверяется с файлом: не совпал — файл (без ключей) или реплика (с ключами) не меняется. Не меняется и
+    реплика, которую нельзя записать или собрать (символ не из CP866, байт-команда игры, `\\` в конце).
+    Шрифт выбирается по названию в СП (в нём должно быть «U6.CH» или «U6.SET») и нужен в BDF: у токена выгрузки
+    «Шрифты проекта» — bdf (или «свой формат», если шрифт загружен в BDF). Шрифт с ошибкой (не BDF, ширина знака,
+    точки вне 8 строк) не применяется. Код выхода: 0 — всё применено, 2 — есть неприменённое, 1 — сбой.
 
 python3 -m tools.sp keys <выгрузка СП> <out.xlsx|out.csv>
     Таблица для «Обновить из файла» (по порядку): те же A и B, что в выгрузке, плюс ключи (C) и пояснения (D).
@@ -23,6 +26,7 @@ import re
 import sys
 
 import tools
+import tools.bdf
 import tools.conversation
 import tools.file
 import tools.shapes
@@ -32,6 +36,8 @@ SITE = 'https://translate.old-games.ru'
 PAGE_SIZE = 300  # фраз на странице перевода в СП
 CONVERSATIONS = 'conversations'
 GRAPHICS = 'graphics'
+FONTS = 'tools'  # tools/U6.CH.txt, tools/U6.SET.txt
+FONT_TITLE = re.compile(r'U6\.(CH|SET)(?![A-Z0-9])', re.IGNORECASE)
 
 ENGLISH = re.compile(r"^\s*'english'\s*:\s*'((?:\\.|[^'\\])*)'\s*,\s*$")
 RUSSIAN = re.compile(r"^(\s*'russian'\s*:\s*')((?:\\.|[^'\\])*)('\s*)$")
@@ -212,6 +218,7 @@ class Result:
         self.errors = []
         self.warnings = []
         self.graphics = []
+        self.fonts = None  # None — в выгрузке нет шрифтов (токен без «Шрифтов проекта»)
 
     def report(self, export):
         lines = ['# Ultima VI: перевод из СП', '']
@@ -232,6 +239,13 @@ class Result:
         lines.append(f'Графика: изменений — {len(self.graphics)}.')
         for change in self.graphics:
             lines.append(f'- {change}')
+        lines.append('')
+        if self.fonts is None:
+            lines.append('Шрифты: в выгрузке нет (токен без «Шрифтов проекта»).')
+        else:
+            lines.append(f'Шрифты: изменений — {len(self.fonts)}.')
+            for change in self.fonts:
+                lines.append(f'- {change}')
         for title, items in (
             ('Не применено (в git остался прежний текст)', self.errors),
             ('Предупреждения (применено)', self.warnings),
@@ -319,6 +333,64 @@ def update(export, conversation, pair, number, value, result, key=None):
     result.changes[name] = result.changes.get(name, 0) + 1
 
 
+def font_list(files, manifest):
+    """Шрифты выгрузки: строки fonts.json с путями от корня архива или None, если шрифтов в выгрузке нет."""
+    if manifest and 'fonts' in manifest:
+        return manifest['fonts']['fonts']
+    for path in files:
+        if path.endswith('fonts.json') and path.count('/') == 1:
+            folder = path[: -len('fonts.json')]
+            return [
+                dict(font, path=folder + font['path'] if font.get('path') else None)
+                for font in json.loads(files[path])['fonts']
+            ]
+    return None
+
+
+def import_fonts(files, manifest, fonts_path, result, write=True):
+    """Шрифты проекта из выгрузки → tools/U6.CH.txt, tools/U6.SET.txt."""
+    fonts = font_list(files, manifest)
+    if fonts is None:
+        return
+    result.fonts = []
+    targets = {}
+    for font in fonts:
+        title = f"«{font['title']}» v{font.get('num', '?')}"
+        match = FONT_TITLE.search(font['title'])
+        if not match:
+            result.warnings.append(f'шрифт {title}: в названии нет U6.CH или U6.SET — пропущен')
+            continue
+        targets.setdefault(f'U6.{match[1].upper()}.txt', []).append((title, font))
+    for name, items in sorted(targets.items()):
+        if len(items) > 1:
+            result.errors.append(f'{name}: шрифтов в СП несколько ({", ".join(t for t, _ in items)}) — не изменён')
+            continue
+        ((title, font),) = items
+        if not font.get('path'):
+            refusal = (font.get('refusal') or {}).get('message', 'нет файла')
+            result.errors.append(f'{name}: шрифт {title} не выгрузился ({refusal}) — не изменён')
+            continue
+        data = files.get(font['path'], b'')
+        if not data.lstrip().startswith(b'STARTFONT'):
+            result.errors.append(
+                f"{name}: шрифт {title} в выгрузке не BDF (`{font['path']}`) — нужен токен с форматом шрифтов bdf"
+            )
+            continue
+        path = os.path.join(fonts_path, name)
+        old = tools.file.read(path).decode('utf-8')
+        try:
+            new, changed, skipped = tools.bdf.merge(old, data.decode('utf-8', 'replace'), tools.bdf.is_fixed(name))
+        except (AssertionError, ValueError, KeyError, IndexError) as error:
+            result.errors.append(f'{name}: шрифт {title} — {error or type(error).__name__}; не изменён')
+            continue
+        if skipped:
+            result.warnings.append(f'{name}: знаки шрифта {title} не из CP866 пропущены: {" ".join(skipped)}')
+        if new != old:
+            if write:
+                tools.file.write(path, new.encode('utf-8'))
+            result.fonts.append(f'{name} ← шрифт {title}: изменено строк {changed}')
+
+
 def import_export(source, dry_run=False, report_path=None, root=None):
     root = root or tools.get_script_path()
     files = tools.shapes.read_export(source)
@@ -331,6 +403,7 @@ def import_export(source, dry_run=False, report_path=None, root=None):
         result.graphics = tools.shapes.import_files(
             files, os.path.join(root, GRAPHICS), os.path.join(root, 'original'), write=not dry_run
         )
+    import_fonts(files, export.manifest, os.path.join(root, FONTS), result, write=not dry_run)
     if not dry_run:
         for name in result.changes:
             path = os.path.join(conversations_path, f'{name}.txt')
