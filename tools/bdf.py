@@ -128,16 +128,15 @@ def read_bdf(text):
     return glyphs
 
 
-def import_bdf(text, path):
-    """Записывает знаки BDF в текстовый файл шрифта. → (заменено, пропущено вне CP866)"""
-    with open(path) as f:
-        lines = f.read().splitlines()
+def merge(font_text, bdf_text, fixed):
+    """Знаки BDF → текст файла шрифта игры. → (новый текст, изменено строк, пропущено вне CP866).
+    fixed — U6.CH (ширина ровно 8). Ошибка в любом знаке — AssertionError, текст не меняется."""
+    lines = font_text.splitlines()
     size = max(map(len, lines)) // 0x10
-    fixed = os.path.basename(path).upper().startswith('U6.CH')
     codes = {}
     for code in range(0x20, 0x100):
         codes[bytes([code]).decode('cp866')] = code
-    glyphs = read_bdf(text)
+    glyphs = read_bdf(bdf_text)
     skipped = sorted(char for char in glyphs if char not in codes)
     rows = {int(lines[row * 5], 16): row for row in range(len(lines) // 5)}
     changed = 0
@@ -158,8 +157,19 @@ def import_bdf(text, path):
             new = line[: column * size] + cell + line[(column + 1) * size :]
             changed += new != line
             lines[row + 1 + i] = new
+    return '\n'.join(lines) + '\n', changed, skipped
+
+
+def is_fixed(path):
+    return os.path.basename(path).upper().startswith('U6.CH')
+
+
+def import_bdf(text, path):
+    """Записывает знаки BDF в текстовый файл шрифта. → (заменено, пропущено вне CP866)"""
+    with open(path) as f:
+        font_text, changed, skipped = merge(f.read(), text, is_fixed(path))
     with open(path, 'w') as f:
-        f.write('\n'.join(lines) + '\n')
+        f.write(font_text)
     return changed, skipped
 
 

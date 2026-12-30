@@ -1,16 +1,17 @@
 # Translation from the translation system (SP, translate.old-games.ru) into the repository and a test build.
 #
 # The project export comes from SP by the export token (only when it changed: ETag). tools.sp import puts the
-# conversation translations into conversations/*.txt and the redrawn graphics into graphics/, then the tests and
-# the build (installed game with a ready Avatar for translators) run. The build goes to the file server as
-# Ultima6_build_<month><year>.zip (overwritten during the month: the last build of each month stays for history)
-# into project.build.buildsDir from manifest.json (set in SP:
-# project settings -> "Выгрузка для сборки" -> "Файлы сборки"). Changes of conversations/ and graphics/ go to the
-# branch sp-sync with an open pull request into master. The import report is on the summary page of the run.
+# conversation translations into conversations/*.txt, the redrawn graphics into graphics/ and the project fonts
+# (fonts/ of the export, BDF) into tools/U6.CH.txt and tools/U6.SET.txt, then the tests and the build (installed
+# game with a ready Avatar for translators) run. The build goes to the file server as Ultima6_build_<month><year>.zip
+# (overwritten during the month: the last build of each month stays for history) into project.build.buildsDir from
+# manifest.json (set in SP: project settings -> "Выгрузка для сборки" -> "Файлы сборки"). Changes of conversations/,
+# graphics/ and the fonts go to the branch sp-sync with an open pull request into master. The import report is on
+# the summary page of the run.
 #
-# Secrets: OG_TRANSLATE_TOKEN (SP export token), SFTPGO_URL (without /api/v2), SFTPGO_API_KEY (the build user's
-# key). Variable: OG_PROJECT_ID. Repository settings: Actions -> Workflow permissions -> Read and write, Allow
-# GitHub Actions to create and approve pull requests.
+# Secrets: OG_TRANSLATE_TOKEN (SP export token: download, with graphics, "Шрифты проекта" = bdf), SFTPGO_URL
+# (without /api/v2), SFTPGO_API_KEY (the build user's key). Variable: OG_PROJECT_ID. Repository settings: Actions ->
+# Workflow permissions -> Read and write, Allow GitHub Actions to create and approve pull requests.
 name: Sync from SP
 
 on:
@@ -185,7 +186,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          git add -A conversations graphics
+          git add -A conversations graphics tools/U6.CH.txt tools/U6.SET.txt
           if git diff --cached --quiet; then
             echo "No translation changes for the repository"
             exit 0
